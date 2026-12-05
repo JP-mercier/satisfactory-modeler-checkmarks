@@ -16,6 +16,7 @@ import java.awt.Window;
 import java.awt.event.ContainerEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Area;
 import java.awt.geom.Path2D;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -377,21 +378,51 @@ final class Checkmarks {
             return SwingUtilities.convertRectangle(node, v, this);
         }
 
-        /** True when a popup, menu or another node sits on top of this point. */
-        private boolean covered(Component node, Point pOverlay) {
-            JLayeredPane lp = root.getLayeredPane();
-            Point pl = SwingUtilities.convertPoint(this, pOverlay, lp);
-            for (Component c : lp.getComponents()) {
-                if (c.isVisible() && lp.getLayer(c) > JLayeredPane.DEFAULT_LAYER && c.getBounds().contains(pl)) {
-                    return true;
+        /**
+         * Overlay-space rectangles of everything painted on top of this node: other nodes and
+         * the app's own menus/popups (which live in a transparent layer), Swing menus, etc.
+         * Siblings with a lower index are painted above; transparent containers are looked
+         * through and only their opaque contents count.
+         */
+        private List<Rectangle> blockers(Component node) {
+            List<Rectangle> out = new ArrayList<>();
+            JLayeredPane top = root.getLayeredPane();
+            Component child = node;
+            Container parent = node.getParent();
+            while (parent != null) {
+                Rectangle nodeInParent = SwingUtilities.convertRectangle(node.getParent(), node.getBounds(), parent);
+                for (Component s : parent.getComponents()) {
+                    if (s == child) break;
+                    if (s.isVisible() && s.getBounds().intersects(nodeInParent)) {
+                        collectSolid(s, SwingUtilities.convertRectangle(parent, nodeInParent, s), out);
+                    }
+                }
+                if (parent == top || parent instanceof Window) break;
+                child = parent;
+                parent = parent.getParent();
+            }
+            return out;
+        }
+
+        /** Adds the opaque parts of c that intersect area (area is in c's coordinates). */
+        private void collectSolid(Component c, Rectangle area, List<Rectangle> out) {
+            boolean solid = !(c instanceof JComponent) || ((JComponent) c).isOpaque();
+            if (solid) {
+                out.add(SwingUtilities.convertRectangle(c, new Rectangle(0, 0, c.getWidth(), c.getHeight()), this));
+                return;
+            }
+            if (!(c instanceof Container)) return;
+            for (Component k : ((Container) c).getComponents()) {
+                if (k.isVisible() && k.getBounds().intersects(area)) {
+                    Rectangle inK = new Rectangle(area);
+                    inK.translate(-k.getX(), -k.getY());
+                    collectSolid(k, inK, out);
                 }
             }
-            Container parent = node.getParent();
-            Point pp = SwingUtilities.convertPoint(this, pOverlay, parent);
-            for (Component c : parent.getComponents()) {
-                if (c == node) break;              // components before it are drawn on top
-                if (c.isVisible() && c.getBounds().contains(pp)) return true;
-            }
+        }
+
+        private static boolean inAny(List<Rectangle> rects, Point p) {
+            for (Rectangle r : rects) if (r.contains(p)) return true;
             return false;
         }
 
@@ -400,7 +431,7 @@ final class Checkmarks {
                 if (!boxFits(node)) continue;
                 Rectangle b = box(node);
                 b.grow(2, 2);
-                if (b.contains(p) && visible(node).contains(p) && !covered(node, p)) return node;
+                if (b.contains(p) && visible(node).contains(p) && !inAny(blockers(node), p)) return node;
             }
             return null;
         }
@@ -410,13 +441,15 @@ final class Checkmarks {
             for (Component node : nodes()) {
                 Rectangle vis = visible(node);
                 if (vis.isEmpty() || (clip != null && !clip.intersects(vis))) continue;
+                List<Rectangle> above = blockers(node);
+                Area area = new Area(vis);
+                for (Rectangle r : above) area.subtract(new Area(r));
+                if (area.isEmpty()) continue;
                 Rectangle b = box(node);
-                Point centre = new Point(b.x + b.width / 2, b.y + b.height / 2);
-                if (covered(node, centre)) continue;
                 boolean on = isChecked(node);
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
-                    g2.clip(vis);
+                    g2.clip(area);
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     if (on) {
                         int t = Math.max(2, boxSize(node) / 5);
