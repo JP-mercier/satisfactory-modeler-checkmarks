@@ -2,7 +2,7 @@
 
 Adds a checkbox to every machine node in [Satisfactory Modeler](https://store.steampowered.com/app/3187030/) so you can tick off what you have already built in game.
 
-![Ticked nodes with green outlines next to unticked ones](docs/screenshot.png)
+![Ticked nodes with green outlines next to unticked ones](docs/coal-power.png)
 
 - Left-click the box in the bottom-right corner of a node to tick or untick it. A ticked node gets a green tick and a green outline, which stays visible when zoomed out.
 - Right-click a box to tick or untick every node in the current view.
