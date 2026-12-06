@@ -19,16 +19,17 @@ function Find-Modeler {
     $libs = @()
     foreach ($r in ($roots | Select-Object -Unique)) {
         $libs += $r
-        $vdf = Join-Path $r 'steamapps\libraryfolders.vdf'
-        if (Test-Path $vdf) {
+        $vdf = [IO.Path]::Combine($r, 'steamapps', 'libraryfolders.vdf')
+        if (Test-Path -LiteralPath $vdf) {
             foreach ($m in [regex]::Matches((Get-Content $vdf -Raw), '"path"\s+"([^"]+)"')) {
                 $libs += ($m.Groups[1].Value -replace '\\\\', '\')
             }
         }
     }
     foreach ($l in ($libs | Select-Object -Unique)) {
-        $dir = Join-Path $l 'steamapps\common\Satisfactory Modeler'
-        if (Test-Path (Join-Path $dir 'app\satisfactory_modeler.cfg')) { return $dir }
+        # Libraries can point at drives that are no longer there: no Join-Path (it throws on those)
+        $dir = [IO.Path]::Combine($l, 'steamapps', 'common', 'Satisfactory Modeler')
+        if (Test-Path -LiteralPath ([IO.Path]::Combine($dir, 'app', 'satisfactory_modeler.cfg'))) { return $dir }
     }
     return $null
 }

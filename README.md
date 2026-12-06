@@ -13,7 +13,7 @@ The Modeler's own files are not modified apart from one line in its launcher con
 
 1. Download `satisfactory-modeler-checkmarks.zip` from the [latest release](../../releases/latest) and extract it anywhere.
 2. Close Satisfactory Modeler.
-3. Double-click `install.bat`.
+3. Double-click `install.bat`. Windows may warn that the file came from the internet or that the publisher could not be verified; choose Run (or More info, Run anyway).
 4. Start Satisfactory Modeler from Steam.
 
 The installer looks for the Modeler in every Steam library. If it is somewhere else, run from PowerShell:
