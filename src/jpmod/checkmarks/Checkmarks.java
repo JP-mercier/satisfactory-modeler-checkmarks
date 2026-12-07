@@ -357,9 +357,10 @@ final class Checkmarks {
             return out;
         }
 
+        /** A fixed share of the node, so the box grows and shrinks with the canvas zoom. */
         private static int boxSize(Component node) {
             int m = Math.min(node.getWidth(), node.getHeight());
-            return Math.max(8, Math.min(22, Math.round(m * 0.17f)));
+            return Math.max(8, Math.round(m * 0.15f));
         }
 
         private static boolean boxFits(Component node) {
