@@ -42,6 +42,8 @@ The Modeler is a Java Swing app packaged with jpackage. Its launcher reads `app\
 
 `Launcher` runs the Modeler's normal `main` first (it sets Java2D properties before AWT starts), then installs a transparent glass pane on the main window. The glass pane draws the boxes over the nodes and only claims mouse events inside a box (`contains()` returns false everywhere else), so dragging, wheel zoom and tooltips are unaffected. Boxes are hidden where a menu, popup or another node covers them.
 
+The box fills the height of the node's dark bottom row (found through the node's `BorderLayout` parts), and the green outline is a share of the node size. The Modeler sets `sun.java2d.uiScale=1` and does its own scaling through the canvas zoom, so there are no fixed pixel sizes: everything follows what the Modeler lays out, at any zoom or screen resolution. Nodes without that row fall back to a box sized from the node.
+
 Nodes are found through an AWT container listener. Node panels and model fields are reached by reflection on the Modeler's obfuscated class names (`satisfactory.modeler.gui.a.d`, `satisfactory.modeler.a.g`), checked against the build of 2026-05-13.
 
 ### Saved ticks
