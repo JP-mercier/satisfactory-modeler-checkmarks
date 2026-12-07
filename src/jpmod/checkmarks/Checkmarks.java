@@ -2,6 +2,7 @@ package jpmod.checkmarks;
 
 import java.awt.AWTEvent;
 import java.awt.BasicStroke;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -357,21 +358,74 @@ final class Checkmarks {
             return out;
         }
 
-        /** A fixed share of the node, so the box grows and shrinks with the canvas zoom. */
-        private static int boxSize(Component node) {
+        /*
+         * All sizes are fractions of what the app laid out (the node, its bottom row), never fixed
+         * pixel counts, so they follow the canvas zoom and the app's own display scaling.
+         */
+
+        /** Width of the green outline: a fixed share of the node. */
+        private static int outline(Component node) {
             int m = Math.min(node.getWidth(), node.getHeight());
-            return Math.max(8, Math.round(m * 0.15f));
+            return Math.max(2, Math.round(m * 0.03f));
+        }
+
+        /**
+         * The node's darker bottom row, in node coordinates. The node's CENTER panel has the
+         * counts at its SOUTH: a text field on the grey background and, on some nodes, the
+         * opaque dark field below it (all BorderLayout). Following SOUTH down ends on that
+         * field. Null when there is no dark row or the app's layout is not what we expect.
+         */
+        private static Rectangle bottomRow(Component node) {
+            Component row = borderPart((Container) node, BorderLayout.CENTER);
+            if (!(row instanceof Container)) return null;
+            for (int depth = 0; depth < 4 && row instanceof Container; depth++) {
+                Component next = borderPart((Container) row, BorderLayout.SOUTH);
+                if (next == null || !next.isVisible()) break;
+                row = next;
+            }
+            if (depth(row, node) < 2 || !(row instanceof JComponent) || !((JComponent) row).isOpaque()) return null;
+            Rectangle r = SwingUtilities.convertRectangle(row.getParent(), row.getBounds(), node);
+            if (r.height < 6 || r.height > node.getHeight() / 3 || r.width < node.getWidth() / 3) return null;
+            return r;
+        }
+
+        private static int depth(Component c, Component ancestor) {
+            int d = 0;
+            for (; c != null && c != ancestor; c = c.getParent()) d++;
+            return c == ancestor ? d : -1;
+        }
+
+        private static Component borderPart(Container c, String where) {
+            return c.getLayout() instanceof BorderLayout ? ((BorderLayout) c.getLayout()).getLayoutComponent(where) : null;
+        }
+
+        /** The checkbox, in node coordinates: fills the bottom row's height, at its right end. */
+        private static Rectangle boxInNode(Component node) {
+            int w = node.getWidth(), h = node.getHeight();
+            int t = outline(node);
+            Rectangle row = bottomRow(node);
+            if (row != null) {
+                int top = row.y;
+                int bottom = Math.min(row.y + row.height, h - t);  // keep clear of the green outline
+                int right = Math.min(row.x + row.width, w - t);
+                int pad = Math.max(1, Math.round((bottom - top) * 0.12f));
+                int s = bottom - top - 2 * pad;
+                return new Rectangle(right - pad - s, top + pad, s, s);
+            }
+            int s = Math.round(Math.min(w, h) * 0.15f);           // layout not recognised: old placement
+            int pad = Math.max(2, s / 4);
+            return new Rectangle(w - s - pad, h - s - pad, s, s);
         }
 
         private static boolean boxFits(Component node) {
-            return Math.min(node.getWidth(), node.getHeight()) >= boxSize(node) * 3;
+            int s = boxInNode(node).width;
+            return s >= 7 && Math.min(node.getWidth(), node.getHeight()) >= s * 3;
         }
 
         private Rectangle box(Component node) {
-            int s = boxSize(node);
-            int pad = Math.max(2, s / 4);
-            Point p = SwingUtilities.convertPoint(node, node.getWidth() - s - pad, node.getHeight() - s - pad, this);
-            return new Rectangle(p.x, p.y, s, s);
+            Rectangle b = boxInNode(node);
+            b.setLocation(SwingUtilities.convertPoint(node, b.x, b.y, this));
+            return b;
         }
 
         private Rectangle visible(Component node) {
@@ -431,7 +485,8 @@ final class Checkmarks {
             for (Component node : nodes()) {
                 if (!boxFits(node)) continue;
                 Rectangle b = box(node);
-                b.grow(2, 2);
+                int slack = Math.max(2, b.width / 10);
+                b.grow(slack, slack);
                 if (b.contains(p) && visible(node).contains(p) && !inAny(blockers(node), p)) return node;
             }
             return null;
@@ -453,7 +508,7 @@ final class Checkmarks {
                     g2.clip(area);
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     if (on) {
-                        int t = Math.max(2, boxSize(node) / 5);
+                        int t = outline(node);
                         Rectangle n = SwingUtilities.convertRectangle(node.getParent(), node.getBounds(), this);
                         g2.setColor(GREEN_EDGE);
                         g2.setStroke(new BasicStroke(t));
